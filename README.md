@@ -5,32 +5,73 @@ Interim **SAP BTP Event Mesh** test subscriber for Accel4 — receive
 
 **GitHub:** [Accel4/event-mesh-listener](https://github.com/Accel4/event-mesh-listener)
 
-## Architecture (Azure, free tier)
+**Live:** https://zealous-plant-060ef0a1e.7.azurestaticapps.net
+
+## Architecture (Azure, free / near-zero cost)
 
 | Piece | Azure service | Path |
 | --- | --- | --- |
 | Ops UI | Static Web Apps (Free) | `web/` |
 | Webhook API | Managed Azure Functions on SWA | `api/` |
+| Event history | Storage Account → Table Storage | table `EventMeshEvents` |
 
-Event Mesh → `POST /api/webhook` (also `/webhook` via rewrite) → in-memory buffer → UI polls `GET /api/webhook/events`.
+Event Mesh → `POST /api/webhook` → Table Storage → UI polls `GET /api/webhook/events`.
 
-When Boomi is ready, remove the Event Mesh webhook subscription and delete the Static Web App.
+**POST sample PO** in the UI only simulates a BTP delivery: it POSTs a fake
+ReadyForNetSuite CloudEvent to your own webhook so you can verify the app
+without waiting on SAP. It does not run automatically.
 
-## Deploy to Azure (one-time)
+When Boomi is ready, remove the Event Mesh webhook and delete the SWA + storage.
 
-1. In Azure Portal, create **Static Web App**
-   - Plan: **Free**
-   - Source: **Other** (or GitHub if you prefer the portal workflow)
-   - Region: closest to your BTP landscape
-2. After create, open **Manage deployment token** and copy it.
-3. In GitHub → **Accel4/event-mesh-listener** → Settings → Secrets and variables → Actions:
-   - New secret `AZURE_STATIC_WEB_APPS_API_TOKEN` = that token
-4. Push to `main` (or re-run the **Azure Static Web Apps CI/CD** workflow).
-5. Open the SWA URL. Copy the webhook from the UI into Event Mesh:
-   - `https://<your-app>.azurestaticapps.net/api/webhook`
-   - Health: `https://<your-app>.azurestaticapps.net/api/health`
+## Azure Table Storage setup (do this once)
 
-No Vercel. No App Service plan required for this path.
+### 1. Create a Storage Account
+
+1. Portal → **Create a resource** → **Storage account**
+2. Suggested values:
+   - **Name:** `staccel4eventmesh` (must be globally unique; lowercase/numbers)
+   - **Region:** same region as the Static Web App when possible
+   - **Performance:** Standard
+   - **Redundancy:** LRS (cheapest)
+3. **Review + create** → **Create**
+4. You do **not** need to create the table by hand — the API creates
+   `EventMeshEvents` on first write.
+
+### 2. Copy the connection string
+
+1. Open the storage account → **Security + networking** → **Access keys**
+   (or **Access keys** under Settings)
+2. **key1** → **Connection string** → **Show** → **Copy**
+
+### 3. Add it to the Static Web App
+
+1. Open Static Web App `accel4-event-mesh-listener` (or your SWA name)
+2. **Settings** → **Configuration** → **Application settings**
+3. **+ Add**
+   - **Name:** `AZURE_STORAGE_CONNECTION_STRING`
+   - **Value:** paste the connection string
+4. **Save** (this restarts the managed API)
+
+### 4. Confirm
+
+1. Open `https://<your-swa>/api/health` — you should see `"storage":"azure-table"`
+2. In the UI, click **POST sample PO**, refresh later / wait for cold start —
+   the event should still be there
+3. Portal → Storage account → **Storage browser** → **Tables** →
+   `EventMeshEvents` to inspect rows
+
+Without this setting, the API falls back to in-memory storage (events vanish
+on cold start).
+
+## Deploy / GitHub
+
+Workflow is already in the repo. Ensure secret
+`AZURE_STATIC_WEB_APPS_API_TOKEN_ZEALOUS_PLANT_060EF0A1E` (or your portal secret)
+is set. Push to `main` deploys.
+
+Webhook for Event Mesh:
+
+`https://zealous-plant-060ef0a1e.7.azurestaticapps.net/api/webhook`
 
 ## Local development
 
@@ -39,16 +80,15 @@ Prereqs: Node 20+, [Azure Functions Core Tools v4](https://learn.microsoft.com/a
 ```bash
 # API
 cd api
-copy local.settings.json.example local.settings.json   # Windows
+copy local.settings.json.example local.settings.json
+# Paste your storage connection string into AZURE_STORAGE_CONNECTION_STRING
 npm install
 func start
-# → http://127.0.0.1:7071/api/webhook
 
-# UI (separate terminal)
+# UI
 cd web
 npm install
 npm run dev
-# → http://127.0.0.1:5173  (proxies /api → Functions)
 ```
 
 ## API contract
@@ -57,28 +97,12 @@ npm run dev
 | --- | --- | --- |
 | `POST` | `/api/webhook` | Event Mesh delivery (always 200) |
 | `POST` | `/api/events` | Same as webhook |
-| `GET` | `/api/health` | Liveness |
-| `GET` | `/api/webhook/events` | List buffered events (UI) |
-| `DELETE` | `/api/webhook/events` | Clear buffer |
-
-SWA rewrites also expose `/webhook`, `/events`, and `/health` at the site root.
-
-**Note:** The buffer is in-memory per Function instance. Cold starts clear it. That is intentional for a temporary test subscriber.
-
-## Optional local-only stack
-
-The original TanStack Start app under `src/` can still run with `npm run dev` on port 8080 for local demos. **Production deploy is Azure SWA + Functions above.**
-
-## Standalone Python webhook (optional)
-
-```bash
-pip install flask
-python scripts/eventmesh_subscriber.py
-# → http://127.0.0.1:5600/webhook
-```
+| `GET` | `/api/health` | Liveness + `storage` mode |
+| `GET` | `/api/webhook/events` | List last 200 events |
+| `DELETE` | `/api/webhook/events` | Clear stored events |
 
 ## Stack
 
-- **Deploy:** Azure Static Web Apps Free + managed Azure Functions (Node 20)
-- **UI:** Vite · React 19 · TypeScript · Tailwind v4
-- **API:** Azure Functions v4 programming model
+- Azure Static Web Apps Free + managed Functions (Node)
+- Azure Table Storage (Standard LRS)
+- Vite · React 19 · TypeScript · Tailwind v4

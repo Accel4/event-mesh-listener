@@ -1,4 +1,5 @@
 const { app } = require("@azure/functions");
+const { storageMode } = require("../shared/buffer");
 
 app.http("health", {
   methods: ["GET"],
@@ -11,6 +12,7 @@ app.http("health", {
       status: "ok",
       service: "Event Mesh test subscriber",
       runtime: "azure-functions",
+      storage: storageMode(),
     },
   }),
 });

@@ -151,12 +151,20 @@ export function App() {
               <li>
                 Alias: <code className="text-muted">/api/events</code>
               </li>
-              <li>Buffer is in-memory (resets on cold start) — test only</li>
+              <li>
+                Events persist in Azure Table Storage (last 200) when configured
+              </li>
             </ul>
           </section>
 
           <section className="rounded-md border border-border bg-surface p-4">
             <h2 className="mb-3 text-sm font-semibold">Actions</h2>
+            <p className="mb-3 text-xs text-muted">
+              <strong className="font-medium text-fg">POST sample PO</strong>{" "}
+              sends a fake ReadyForNetSuite CloudEvent to this app&apos;s own
+              webhook so you can test the UI without waiting on BTP. It is not
+              automatic — only runs when you click.
+            </p>
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"

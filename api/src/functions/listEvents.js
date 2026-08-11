@@ -11,7 +11,7 @@ app.http("listEvents", {
       "content-type": "application/json; charset=utf-8",
       "cache-control": "no-store",
     },
-    jsonBody: { events: listEvents() },
+    jsonBody: { events: await listEvents() },
   }),
 });
 
@@ -20,7 +20,7 @@ app.http("clearEvents", {
   authLevel: "anonymous",
   route: "webhook/events",
   handler: async () => {
-    clearEvents();
+    await clearEvents();
     return {
       status: 200,
       headers: { "content-type": "application/json; charset=utf-8" },

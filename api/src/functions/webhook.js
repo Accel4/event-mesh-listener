@@ -18,7 +18,7 @@ async function handler(request, context) {
       }
     }
 
-    const event = pushEvent(body, headers);
+    const event = await pushEvent(body, headers);
     context.log(
       `Accepted Event Mesh message id=${event.id} type=${event.type}`,
     );
@@ -48,7 +48,6 @@ app.http("webhook", {
   handler,
 });
 
-// Alias used in some Event Mesh examples
 app.http("eventsPost", {
   methods: ["POST"],
   authLevel: "anonymous",
