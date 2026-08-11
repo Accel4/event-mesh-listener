@@ -229,10 +229,12 @@ export default defineConfig(({ command }) => ({
     grokPwaPlugin(),
     tailwindcss(),
     tanstackStart(),
+    // Local TanStack Start app only. Production deploy is Azure SWA + Functions
+    // (see web/ + api/). Do not target Vercel.
     ...(command === "build"
       ? [
           nitro({
-            preset: "vercel",
+            preset: "node_server",
             serverDir: "./server",
           }),
         ]

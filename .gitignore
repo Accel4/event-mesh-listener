@@ -16,3 +16,6 @@ screenshots
 AGENTS.md
 .node_modules.lock
 artifacts
+api/local.settings.json
+.azure
+web/dist

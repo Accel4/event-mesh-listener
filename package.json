@@ -8,11 +8,16 @@
   },
   "scripts": {
     "dev": "vite dev --host 0.0.0.0 --port 8080",
+    "dev:web": "npm run dev --prefix web",
+    "dev:api": "npm --prefix api exec -- func start",
     "build": "vite build && npm run db:migrate",
+    "build:web": "npm run build --prefix web",
+    "build:azure": "npm run build --prefix web",
     "db:migrate": "node scripts/migrate.mjs",
     "build:dev": "vite build --mode development",
     "preview": "vite preview --host 0.0.0.0 --port 8080",
     "typecheck": "tsc --noEmit",
+    "typecheck:web": "npm run build --prefix web",
     "test": "node --test 'scripts/**/*.test.mjs'",
     "lint": "eslint .",
     "format": "prettier --write ."

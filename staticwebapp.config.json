@@ -1,0 +1,27 @@
+{
+  "routes": [
+    {
+      "route": "/webhook",
+      "rewrite": "/api/webhook"
+    },
+    {
+      "route": "/events",
+      "rewrite": "/api/events"
+    },
+    {
+      "route": "/health",
+      "rewrite": "/api/health"
+    }
+  ],
+  "navigationFallback": {
+    "rewrite": "/index.html",
+    "exclude": ["/api/*", "/webhook", "/events", "/health", "*.{css,js,mjs,ico,png,svg,webp,txt,map}"]
+  },
+  "platform": {
+    "apiRuntime": "node:20"
+  },
+  "globalHeaders": {
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "strict-origin-when-cross-origin"
+  }
+}
