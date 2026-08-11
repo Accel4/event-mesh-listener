@@ -2,6 +2,61 @@ const { app } = require("@azure/functions");
 const { pushEvent, listEvents } = require("../shared/buffer");
 
 /**
+ * SAP Event Mesh webhook handshake (W3C WebHook validation).
+ * Event Mesh sends OPTIONS with WebHook-Request-Origin and expects
+ * WebHook-Allowed-Origin echoed back before activating the subscription.
+ */
+function headerValue(request, name) {
+  const headers = request.headers;
+  if (!headers) return undefined;
+  if (typeof headers.get === "function") {
+    return (
+      headers.get(name) ||
+      headers.get(name.toLowerCase()) ||
+      headers.get(name.toUpperCase()) ||
+      undefined
+    );
+  }
+  const wanted = name.toLowerCase();
+  for (const [key, value] of Object.entries(headers)) {
+    if (key.toLowerCase() === wanted) {
+      return Array.isArray(value) ? value[0] : value;
+    }
+  }
+  return undefined;
+}
+
+function handshakeHandler(request, context) {
+  const origin =
+    headerValue(request, "WebHook-Request-Origin") ||
+    headerValue(request, "Webhook-Request-Origin") ||
+    "*";
+  const rate = headerValue(request, "WebHook-Request-Rate");
+
+  context.log(`Event Mesh handshake OPTIONS origin=${origin}`);
+
+  /** @type {Record<string, string>} */
+  const headers = {
+    "WebHook-Allowed-Origin": origin,
+    "Webhook-Allowed-Origin": origin,
+    Allow: "OPTIONS, POST, GET",
+  };
+  if (rate) {
+    headers["WebHook-Allowed-Rate"] = rate;
+    headers["Webhook-Allowed-Rate"] = rate;
+  } else {
+    headers["WebHook-Allowed-Rate"] = "*";
+    headers["Webhook-Allowed-Rate"] = "*";
+  }
+
+  return {
+    status: 200,
+    headers,
+    body: "",
+  };
+}
+
+/**
  * SAP Event Mesh webhook receiver.
  * Always returns 200 during testing so deliveries are acked.
  */
@@ -52,20 +107,36 @@ async function listHandler() {
   };
 }
 
+async function webhookRouteHandler(request, context) {
+  const method = (request.method || "GET").toUpperCase();
+  if (method === "OPTIONS") {
+    return handshakeHandler(request, context);
+  }
+  if (method === "GET") {
+    // Convenience: GET /api/webhook lists buffered events
+    return listHandler();
+  }
+  return postHandler(request, context);
+}
+
 app.http("webhook", {
-  methods: ["POST"],
+  methods: ["OPTIONS", "GET", "POST"],
   authLevel: "anonymous",
   route: "webhook",
-  handler: postHandler,
+  handler: webhookRouteHandler,
 });
 
-// Browser-friendly alias: GET lists events; POST accepts webhooks
+// Alias used by some Event Mesh examples
 app.http("events", {
-  methods: ["GET", "POST"],
+  methods: ["OPTIONS", "GET", "POST"],
   authLevel: "anonymous",
   route: "events",
   handler: async (request, context) => {
-    if ((request.method || "GET").toUpperCase() === "GET") {
+    const method = (request.method || "GET").toUpperCase();
+    if (method === "OPTIONS") {
+      return handshakeHandler(request, context);
+    }
+    if (method === "GET") {
       return listHandler();
     }
     return postHandler(request, context);
