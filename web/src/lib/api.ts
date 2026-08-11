@@ -2,13 +2,47 @@ import type { MeshEvent } from "./types";
 
 async function parseJson<T>(res: Response): Promise<T> {
   if (!res.ok) {
-    throw new Error(`${res.status} ${res.statusText}`);
+    const text = await res.text().catch(() => "");
+    throw new Error(
+      `${res.status} ${res.statusText}${text ? `: ${text}` : ""}`,
+    );
   }
   return (await res.json()) as T;
 }
 
-export async function fetchHealth(): Promise<{ status: string }> {
+export type Health = {
+  status: string;
+  storage?: string;
+  webhookEnabled?: boolean;
+};
+
+export type WebhookStatus = {
+  enabled: boolean;
+  storage?: string;
+  whenOff?: string;
+  note?: string;
+};
+
+export async function fetchHealth(): Promise<Health> {
   return parseJson(await fetch("/api/health"));
+}
+
+export async function fetchWebhookStatus(): Promise<WebhookStatus> {
+  return parseJson(
+    await fetch("/api/webhook/status", { cache: "no-store" }),
+  );
+}
+
+export async function setWebhookEnabled(
+  enabled: boolean,
+): Promise<WebhookStatus> {
+  return parseJson(
+    await fetch("/api/webhook/status", {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ enabled }),
+    }),
+  );
 }
 
 export async function fetchEvents(): Promise<MeshEvent[]> {

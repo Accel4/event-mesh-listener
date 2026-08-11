@@ -1,5 +1,6 @@
 const { app } = require("@azure/functions");
 const { pushEvent, listEvents } = require("../shared/buffer");
+const { isWebhookEnabled } = require("../shared/settings");
 
 /**
  * SAP Event Mesh webhook handshake (W3C WebHook validation).
@@ -52,10 +53,25 @@ function handshakeHandler(request, context) {
 
 /**
  * SAP Event Mesh webhook receiver.
- * Always returns 200 during testing so deliveries are acked.
+ * When enabled: return 200 so deliveries ack.
+ * When disabled (UI switch): return 503 so Event Mesh QoS 1 retries.
  */
 async function postHandler(request, context) {
   try {
+    const enabled = await isWebhookEnabled();
+    if (!enabled) {
+      context.log("Webhook is OFF — returning 503 for failure/retry test");
+      return {
+        status: 503,
+        headers: { "content-type": "application/json; charset=utf-8" },
+        jsonBody: {
+          status: "disabled",
+          message:
+            "Webhook receiving is turned OFF in the Event Mesh Listener UI.",
+        },
+      };
+    }
+
     const headers = Object.fromEntries(request.headers.entries());
     let body = {};
     const raw = await request.text();

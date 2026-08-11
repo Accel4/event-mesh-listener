@@ -210,4 +210,5 @@ module.exports = {
   toMeshEvent,
   storageMode,
   usingTables,
+  getTableClient,
 };
