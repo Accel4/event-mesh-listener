@@ -37,17 +37,11 @@ function handshakeHandler(request, context) {
 
   /** @type {Record<string, string>} */
   const headers = {
+    // Single casing only — HTTP headers are case-insensitive; duplicates become "a, a"
     "WebHook-Allowed-Origin": origin,
-    "Webhook-Allowed-Origin": origin,
     Allow: "OPTIONS, POST, GET",
   };
-  if (rate) {
-    headers["WebHook-Allowed-Rate"] = rate;
-    headers["Webhook-Allowed-Rate"] = rate;
-  } else {
-    headers["WebHook-Allowed-Rate"] = "*";
-    headers["Webhook-Allowed-Rate"] = "*";
-  }
+  headers["WebHook-Allowed-Rate"] = rate || "*";
 
   return {
     status: 200,
