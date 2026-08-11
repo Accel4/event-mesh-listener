@@ -149,7 +149,11 @@ export function App() {
                 Health: <code className="text-muted">/api/health</code>
               </li>
               <li>
-                Alias: <code className="text-muted">/api/events</code>
+                List events: <code className="text-muted">/api/events</code>{" "}
+                (GET)
+              </li>
+              <li>
+                Webhook POST: <code className="text-muted">/api/webhook</code>
               </li>
               <li>
                 Events persist in Azure Table Storage (last 200) when configured

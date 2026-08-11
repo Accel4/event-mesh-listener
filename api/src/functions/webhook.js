@@ -1,11 +1,11 @@
 const { app } = require("@azure/functions");
-const { pushEvent } = require("../shared/buffer");
+const { pushEvent, listEvents } = require("../shared/buffer");
 
 /**
  * SAP Event Mesh webhook receiver.
  * Always returns 200 during testing so deliveries are acked.
  */
-async function handler(request, context) {
+async function postHandler(request, context) {
   try {
     const headers = Object.fromEntries(request.headers.entries());
     let body = {};
@@ -41,16 +41,33 @@ async function handler(request, context) {
   }
 }
 
+async function listHandler() {
+  return {
+    status: 200,
+    headers: {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+    },
+    jsonBody: { events: await listEvents() },
+  };
+}
+
 app.http("webhook", {
   methods: ["POST"],
   authLevel: "anonymous",
   route: "webhook",
-  handler,
+  handler: postHandler,
 });
 
-app.http("eventsPost", {
-  methods: ["POST"],
+// Browser-friendly alias: GET lists events; POST accepts webhooks
+app.http("events", {
+  methods: ["GET", "POST"],
   authLevel: "anonymous",
   route: "events",
-  handler,
+  handler: async (request, context) => {
+    if ((request.method || "GET").toUpperCase() === "GET") {
+      return listHandler();
+    }
+    return postHandler(request, context);
+  },
 });
